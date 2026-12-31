@@ -101,6 +101,21 @@ describe('KittyPlaceholderImages', () => {
     expect(restoredIds(images)).toEqual(['9'])
   })
 
+  it('keeps a main-screen image when the alternate screen uploads its id again', async () => {
+    const { images, print, write } = createTerminal()
+    // The second copy pushes the first out of the budget before it ends.
+    const large = `a=T,U=1,i=1;${'A'.repeat(5 * MIB)}`
+    await print(large)
+    await write('\x1b[?1049h')
+    await print(large)
+    await write('\x1b[?1049l')
+    expect(restoredIds(images)).toEqual(['1'])
+    await write('\x1b[?1049h')
+    // Drawn at the cursor, so nothing of it is kept.
+    await print('a=T,i=1;BBBB')
+    expect(restoredIds(images)).toEqual(['1'])
+  })
+
   it('keeps the file bytes the pane was shown, never the path', async () => {
     const { images, print } = createTerminal()
     const path = '/tmp/shot.png'

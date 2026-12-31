@@ -118,6 +118,7 @@ export class KittyPlaceholderImages {
     parser.registerCsiHandler({ prefix: '?', final: 'l' }, (params) => {
       if (params.some((mode) => mode === 47 || mode === 1047 || mode === 1049)) {
         this.images.forEach((image) => image.placements.alternate.clear())
+        this.pending?.placements.alternate.clear()
       }
       return false
     })
@@ -247,7 +248,11 @@ export class KittyPlaceholderImages {
     const image: RetainedImage = {
       command,
       payload: '',
-      placements: { normal: new Map(), alternate: new Map() },
+      // Shared with the image it replaces, which the upload can push out before it ends.
+      placements: this.images.get(id ?? '')?.placements ?? {
+        normal: new Map(),
+        alternate: new Map()
+      },
       owner: this,
       replayable:
         id !== undefined &&
@@ -280,15 +285,15 @@ export class KittyPlaceholderImages {
     const { command } = image
     const id = command.get('i') ?? ''
     const previous = this.images.get(id)
-    if (previous) {
-      // A new upload replaces only the placements of the screen it arrives on.
-      const otherScreen = this.activeScreen() === 'normal' ? 'alternate' : 'normal'
-      image.placements[otherScreen] = previous.placements[otherScreen]
-      this.release(previous)
-    }
+    // A new upload replaces only the placements of the screen it arrives on.
+    image.placements[this.activeScreen()].clear()
     if (!image.replayable) {
       this.release(image)
+      this.releaseUnplaced(previous ? [previous] : [])
       return
+    }
+    if (previous) {
+      this.release(previous)
     }
     if (command.get('t') === 'f') {
       const length = command.get('S')
